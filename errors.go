@@ -26,4 +26,7 @@ var (
 	ErrMissingName           = errors.New("Missing required field in frontmatter: name")
 	ErrMissingDescription    = errors.New("Missing required field in frontmatter: description")
 	ErrUnexpectedFields      = errors.New("Unexpected fields in frontmatter")
+
+	// Prompt errors
+	ErrSkillMdNotFound = errors.New("SKILL.md not found in skill directory")
 )
