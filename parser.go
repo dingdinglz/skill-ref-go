@@ -2,11 +2,22 @@ package skillrefgo
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+// SkillProperties holds parsed skill metadata from SKILL.md frontmatter.
+type SkillProperties struct {
+	Name          string            `json:"name"`
+	Description   string            `json:"description"`
+	License       *string           `json:"license,omitempty"`
+	Compatibility *string           `json:"compatibility,omitempty"`
+	AllowedTools  *string           `json:"allowed-tools,omitempty"`
+	Metadata      map[string]string `json:"metadata,omitempty"`
+}
 
 // findSkillMd finds the SKILL.md file in a skill directory.
 // Prefers SKILL.md (uppercase) but accepts skill.md (lowercase).
@@ -57,4 +68,80 @@ func parseFrontmatter(content string) (map[string]interface{}, string, error) {
 	}
 
 	return metadata, body, nil
+}
+
+// ReadProperties reads skill properties from SKILL.md frontmatter.
+//
+// This function parses the frontmatter and returns properties.
+// It does NOT perform full validation. Use Validate() for that.
+//
+// Returns SkillProperties with parsed metadata, or an error if
+// SKILL.md is missing, has invalid YAML, or required fields are missing.
+func ReadProperties(skillDir string) (*SkillProperties, error) {
+	skillMd := findSkillMd(skillDir)
+	if skillMd == "" {
+		return nil, fmt.Errorf("%w: %s", ErrMissingSkillMd, skillDir)
+	}
+
+	contentBytes, err := os.ReadFile(skillMd)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrReadSkillMd, err)
+	}
+
+	metadata, _, err := parseFrontmatter(string(contentBytes))
+	if err != nil {
+		return nil, err
+	}
+
+	// Check required fields exist
+	nameVal, hasName := metadata["name"]
+	if !hasName {
+		return nil, ErrMissingName
+	}
+	descVal, hasDesc := metadata["description"]
+	if !hasDesc {
+		return nil, ErrMissingDescription
+	}
+
+	// Check required fields are non-empty strings
+	nameStr, ok := nameVal.(string)
+	if !ok || strings.TrimSpace(nameStr) == "" {
+		return nil, ErrNameEmpty
+	}
+	descStr, ok := descVal.(string)
+	if !ok || strings.TrimSpace(descStr) == "" {
+		return nil, ErrDescriptionEmpty
+	}
+
+	props := &SkillProperties{
+		Name:        strings.TrimSpace(nameStr),
+		Description: strings.TrimSpace(descStr),
+		Metadata:    make(map[string]string),
+	}
+
+	// Optional fields
+	if v, ok := metadata["license"]; ok {
+		if s, ok := v.(string); ok {
+			props.License = &s
+		}
+	}
+	if v, ok := metadata["compatibility"]; ok {
+		if s, ok := v.(string); ok {
+			props.Compatibility = &s
+		}
+	}
+	if v, ok := metadata["allowed-tools"]; ok {
+		if s, ok := v.(string); ok {
+			props.AllowedTools = &s
+		}
+	}
+	if v, ok := metadata["metadata"]; ok {
+		if m, ok := v.(map[string]interface{}); ok {
+			for k, val := range m {
+				props.Metadata[k] = fmt.Sprintf("%v", val)
+			}
+		}
+	}
+
+	return props, nil
 }

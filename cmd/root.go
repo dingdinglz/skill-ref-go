@@ -8,7 +8,7 @@ import (
 
 var rootCmd = &cobra.Command{
 	Use:   "skill-ref-go",
-	Short: "Skill reference tool for validating skill directories",
+	Short: "Skill reference tool",
 }
 
 func Execute() {
